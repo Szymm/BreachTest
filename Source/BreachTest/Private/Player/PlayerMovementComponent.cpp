@@ -1,8 +1,10 @@
-// // Copyright (c) 2026 Szymon Jurkowski. All Rights Reserved.
+// Copyright (c) 2026 Szymon Jurkowski. All Rights Reserved.
 
 
 #include "Player/PlayerMovementComponent.h"
 
+#include "Character/CharacterMovementDataAsset.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Player/PlayerCharacter.h"
 
 UPlayerMovementComponent::UPlayerMovementComponent()
@@ -67,6 +69,62 @@ void UPlayerMovementComponent::Look(const FVector2D& Value)
 
 void UPlayerMovementComponent::Jump(bool bPressed)
 {
+	if (!PlayerCharacter)
+	{
+		return;
+	}
+	
+	UCharacterMovementComponent* Movement = PlayerCharacter->GetCharacterMovement();
+
+	if (bPressed)
+	{
+		PlayerCharacter->Jump();
+	}
+	else
+	{
+		PlayerCharacter->StopJumping();
+		
+		if (Movement && Movement->Velocity.Z > 0.0f)
+		{
+			Movement->Velocity.Z = 0.0f;
+		}
+	}
+}
+
+void UPlayerMovementComponent::Crouch(bool bPressed)
+{
+	if (!PlayerCharacter)
+	{
+		return;
+	}
+
+	if (bPressed)
+	{
+		PlayerCharacter->Crouch();
+	}
+	else
+	{
+		PlayerCharacter->UnCrouch();
+	}
+}
+
+void UPlayerMovementComponent::Sprint(bool bPressed)
+{
+	if (!PlayerCharacter)
+	{
+		return;
+	}
+
+	const UCharacterMovementDataAsset* Data = PlayerCharacter->GetMovementData();
+	if (!Data)
+	{
+		return;
+	}
+
+	if (UCharacterMovementComponent* Movement = PlayerCharacter->GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = bPressed ? Data->SprintSpeed : Data->WalkSpeed;
+	}
 }
 
 void UPlayerMovementComponent::HandlePlayerInput(EPlayerInputAction Action, ETriggerEvent TriggerEvent, const FInputActionValue& Value)
@@ -81,6 +139,46 @@ void UPlayerMovementComponent::HandlePlayerInput(EPlayerInputAction Action, ETri
 		Look(Value.Get<FVector2D>());
 		break;
 
+	case EPlayerInputAction::Jump:
+		{
+			if (TriggerEvent == ETriggerEvent::Started)
+			{
+				Jump(true);
+			}
+			else if (TriggerEvent == ETriggerEvent::Completed || TriggerEvent == ETriggerEvent::Canceled)
+			{
+				Jump(false);
+			}
+			break;
+		}
+	
+	case EPlayerInputAction::Crouch:
+		{
+			if (TriggerEvent == ETriggerEvent::Started)
+			{
+				Crouch(true);
+			}
+			else if (TriggerEvent == ETriggerEvent::Completed || TriggerEvent == ETriggerEvent::Canceled)
+			{
+				Crouch(false);
+			}
+
+			break;
+		}
+	
+	case EPlayerInputAction::Sprint:
+		{
+			if (TriggerEvent == ETriggerEvent::Started)
+			{
+				Sprint(true);
+			}
+			else if (TriggerEvent == ETriggerEvent::Canceled || TriggerEvent == ETriggerEvent::Completed)
+			{
+				Sprint(false);
+			}
+			
+			break;
+		}
 	default:
 		break;
 	}

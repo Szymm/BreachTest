@@ -9,7 +9,10 @@
 #include "InputAction.h"
 #include "Input/PlayerInputDataAsset.h"
 #include "InputActionValue.h"
+#include "Components/HealthComponent.h"
 #include "Player/PlayerMovementComponent.h"
+#include "Input/InputMappingContextTypes.h"
+
 
 APlayerCharacter::APlayerCharacter()
 {
@@ -18,22 +21,30 @@ APlayerCharacter::APlayerCharacter()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	
 	CameraBoom->SetupAttachment(RootComponent);
-
-	CameraBoom->TargetArmLength = 300.0f;
+	CameraBoom->TargetArmLength = 350.0f;
+	CameraBoom->SetRelativeLocation(FVector(0.0f, 0.0f, 70.0f));
 	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->bDoCollisionTest = true;
+	CameraBoom->bEnableCameraLag = false;
+	
 	
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom);
 	FollowCamera->bUsePawnControlRotation = false;
-	
-	GetCharacterMovement()->MaxWalkSpeed = 450.0f;
-	GetCharacterMovement()->JumpZVelocity = 500.0f;
-	GetCharacterMovement()->AirControl = 0.35f;
+	FollowCamera->SetFieldOfView(90.0f);
+
+	JumpMaxHoldTime = 0.2f;
 
 	MovementComponent = CreateDefaultSubobject<UPlayerMovementComponent>(TEXT("MovementComponent"));
+	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 	
+	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
-	GetCharacterMovement()->bOrientRotationToMovement = true;
+	bUseControllerRotationRoll = false;
+	
+	// TODO: Replace with character mesh
+	GetMesh()->SetVisibility(false);
+	GetMesh()->SetHiddenInGame(true);
 }
 
 void APlayerCharacter::PawnClientRestart()
@@ -41,8 +52,7 @@ void APlayerCharacter::PawnClientRestart()
 	Super::PawnClientRestart();
 
 	APlayerController* PlayerController = Cast<APlayerController>(GetController());
-
-	if (!PlayerController || !InputData || !InputData->MappingContext)
+	if (!PlayerController || !InputData || InputData->MappingContexts.IsEmpty())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Cannot initialize player input."));
 		return;
@@ -55,10 +65,44 @@ void APlayerCharacter::PawnClientRestart()
 		return;
 	}
 
-	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+	if (UInputMappingContext* Context = InputData->GetMappingContext(EInputMappingContextType::Gameplay))
 	{
-		Subsystem->AddMappingContext(InputData->MappingContext, 0);
+		AddInputMappingContext(Context, 0);
 	}
+}
+
+void APlayerCharacter::AddInputMappingContext(UInputMappingContext* MappingContext, int32 Priority)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+
+	ULocalPlayer* LocalPlayer = PC->GetLocalPlayer();
+	if (!LocalPlayer)
+	{
+		return;
+	}
+
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+	if (Subsystem && MappingContext)
+	{
+		Subsystem->AddMappingContext(MappingContext, Priority);
+	}
+}
+
+void APlayerCharacter::DebugNetworkRole() const
+{
+	const ENetRole NetRole = GetLocalRole();
+
+	const FString RoleName =
+		NetRole == ROLE_Authority ? TEXT("Authority") :
+		NetRole == ROLE_AutonomousProxy ? TEXT("AutonomousProxy") :
+		NetRole == ROLE_SimulatedProxy ? TEXT("SimulatedProxy") :
+		TEXT("None");
+
+	UE_LOG(LogTemp,Warning,TEXT("Player: %s | Role: %s | LocallyControlled: %s"), *GetName(), *RoleName,IsLocallyControlled() ? TEXT("true") : TEXT("false"));
 }
 
 void APlayerCharacter::BeginPlay()
@@ -69,7 +113,6 @@ void APlayerCharacter::BeginPlay()
 void APlayerCharacter::HandleInputAction(const FInputActionInstance& Instance)
 {
 	const UInputAction* SourceAction = Instance.GetSourceAction();
-
 	if (!SourceAction || !InputData)
 	{
 		return;

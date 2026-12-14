@@ -14,4 +14,8 @@ class BREACHTEST_API ABreachGameMode : public AGameModeBase
 public:
 
     ABreachGameMode();
+    
+    virtual void InitGameState() override;
+    
+    void AddAttackersScore(int32 Points);
 };

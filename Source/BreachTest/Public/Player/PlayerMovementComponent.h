@@ -31,6 +31,8 @@ protected:
 	void Move(const FVector2D& Value);
 	void Look(const FVector2D& Value);
 	void Jump(bool bPressed);
+	void Crouch(bool bPressed);
+	void Sprint(bool bPressed);
 	
 	void HandlePlayerInput(EPlayerInputAction Action, ETriggerEvent TriggerEvent, const FInputActionValue& Value);
 };
