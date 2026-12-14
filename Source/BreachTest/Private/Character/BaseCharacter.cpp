@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Szymon Jurkowski. All Rights Reserved.
 
 #include "Character/BaseCharacter.h"
+#include "AbilitySystemComponent.h"
+#include "Abilities/Attributes/BaseAttributeSet.h"
 #include "Character/CharacterMovementDataAsset.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -11,6 +13,29 @@ ABaseCharacter::ABaseCharacter()
 	
 	bReplicates = true;
 	ACharacter::SetReplicateMovement(true);
+	
+	AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	AbilitySystemComponent->SetIsReplicated(true);
+	AttributeSet = CreateDefaultSubobject<UBaseAttributeSet>(TEXT("BaseAttributeSet"));
+}
+
+UAbilitySystemComponent* ABaseCharacter::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
+}
+
+void ABaseCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	
+	InitializeAbilityActorInfo();
+}
+
+void ABaseCharacter::OnRep_Controller()
+{
+	Super::OnRep_Controller();
+	
+	InitializeAbilityActorInfo();
 }
 
 const UCharacterMovementDataAsset* ABaseCharacter::GetMovementData() const
@@ -23,6 +48,25 @@ void ABaseCharacter::PostInitializeComponents()
 	Super::PostInitializeComponents();
 
 	ApplyMovementConfiguration();
+}
+
+void ABaseCharacter::InitializeAbilityActorInfo()
+{
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+	
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("GAS initialized | Owner: %s | Avatar: %s | Role: %s"),
+		*GetNameSafe(AbilitySystemComponent->GetOwner()),
+		*GetNameSafe(AbilitySystemComponent->GetAvatarActor()),
+		*UEnum::GetValueAsString(GetLocalRole())
+	);
 }
 
 void ABaseCharacter::ApplyMovementConfiguration() const

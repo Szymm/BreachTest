@@ -3,27 +3,40 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "BaseCharacter.generated.h"
 
+class UBaseAttributeSet;
+class UAbilitySystemComponent;
 class UCharacterMovementDataAsset;
 
 UCLASS(Abstract, Blueprintable)
-class BREACHTEST_API ABaseCharacter : public ACharacter
+class BREACHTEST_API ABaseCharacter : public ACharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
 	ABaseCharacter();
 	
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnRep_Controller() override;
+	
 	const UCharacterMovementDataAsset* GetMovementData() const;
 
 protected:
-
+	virtual void PostInitializeComponents() override;
+	void InitializeAbilityActorInfo();
+	void ApplyMovementConfiguration() const;
+	
+	UPROPERTY()
+	TObjectPtr<UBaseAttributeSet> AttributeSet;
+	
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
+	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Character|Configuration")
 	TObjectPtr<UCharacterMovementDataAsset> MovementData;
-
-	virtual void PostInitializeComponents() override;
-
-	void ApplyMovementConfiguration() const;
 };
